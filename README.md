@@ -1,4 +1,4 @@
-# SYDE 411 — Accessible Keyboard Layout Optimization (Group 11)
+# SYDE 411: Accessible Keyboard Layout Optimization (Group 11)
 
 This project optimizes the 26-letter **Windows On-Screen Keyboard** for users who type with joysticks, single pointers, or other assistive input devices. Because single-pointer typing moves sequentially from one key to the next, placing commonly paired letters closer together reduces pointer travel distance, effort, and fatigue.
 
@@ -15,7 +15,7 @@ We model keyboard design as a **Quadratic Assignment Problem (QAP)** assigning t
 * **Layout permutation (`p`):** A candidate keyboard is stored as a length-26 permutation `p`, where `p[i]` is the key slot assigned to letter `i`. Storing layouts as permutations automatically enforces all assignment constraints (one letter per key, one key per letter, no duplicates or missing letters). Under this indexing, `np.arange(26)` represents the **QWERTY** layout.
 * **Objective function (`cost(p, f, d)`):**
   $$F(p) = \sum_{i=0}^{25} \sum_{j=0}^{25} f_{ij}\, d_{p_i,\, p_j}$$
-  This measures total frequency-weighted pointer travel distance in **key-widths**. Dividing by `f.sum() = 32,624` gives the **mean travel distance per letter pair (key-widths/bigram)**—for example, `3.2445` on QWERTY vs. `1.9137` on our best optimized layout (`-41.02%`).
+  This measures total frequency-weighted pointer travel distance in **key-widths**. Dividing by `f.sum() = 32,624` gives the **mean travel distance per letter pair (key-widths/bigram)**. For example, QWERTY averages `3.2445` key-widths/bigram compared to `1.9137` on our best optimized layout (`-41.02%`).
 
 ---
 
@@ -33,7 +33,7 @@ All optimization and analysis routines live in [`keyboard_opt.py`](keyboard_opt.
 * **External Benchmarks & Mathematical Checks:**
   * `faq_2opt`: SciPy's Fast Approximate QAP continuous relaxation (`faq`) followed by `2-opt` polishing over 30 random restarts.
   * `gilmore_lawler`: Computes the Gilmore–Lawler lower bound (a guaranteed mathematical cost floor obtained by relaxing pairwise dependencies into a linear assignment problem).
-  * `hessian_eigs`: Computes the 676 eigenvalues of the relaxed objective's Hessian $H = (f + f^T) \otimes d$ (`290` positive, `386` negative $\rightarrow$ indefinite / non-convex).
+  * `hessian_eigs`: Computes the 676 eigenvalues of the relaxed objective's Hessian $H = (f + f^T) \otimes d$ (`290` positive and `386` negative, confirming an indefinite, non-convex problem).
 
 ---
 
@@ -46,7 +46,7 @@ syde411-keyboard/
 ├── tune_ga.py            # Grid search over 28 GA parameter combos on tuning seeds 100–104
 ├── main.py               # Main 20-seed test benchmark (seeds 0–19) comparing GA variants & SA
 ├── report_analyses.py    # 100-start 2-opt multimodality study & QWERTY vs. random initial-guess tests
-├── make_figures.py       # Generates all 6 publication-ready PNG figures into figures/
+├── make_figures.py       # Generates all 6 report PNG figures into figures/
 ├── requirements.txt      # Python package dependencies
 ├── data/
 │   ├── f_matrix.csv              # 26×26 English bigram frequency matrix (f)
