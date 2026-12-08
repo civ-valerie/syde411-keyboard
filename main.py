@@ -1,110 +1,149 @@
+from pathlib import Path
 import time
 import numpy as np
-import matplotlib.pyplot as plt
-from keyboard_opt import *
+from scipy.stats import wilcoxon
+from keyboard_opt import (
+    coords,
+    cost,
+    faq_2opt,
+    ga,
+    get_d,
+    gilmore_lawler,
+    hessian_eigs,
+    is_valid_permutation,
+    letters,
+    sa,
+)
 
-f = np.loadtxt("f_matrix.csv", delimiter=",")
-d = get_d(coords)
+ROOT = Path(__file__).resolve().parent
+DATA_DIR = ROOT / "data"
+RESULTS_DIR = ROOT / "results"
+RESULTS_DIR.mkdir(exist_ok=True)
+
+f = np.loadtxt(DATA_DIR / "f_matrix.csv", delimiter=",")
+d = get_d(coords) / 2.0  # 1 key-width = 2 coordinate units
+total_bigrams = f.sum()
 qwerty = np.arange(26)
-n_runs = 10
+n_runs = 20
 n_pop = 200
-n_gen = 500
+max_evals = 100000
+eval_grid = np.arange(200, max_evals + 1, 200)
+
+log_lines = []
+
+
+def log(msg=""):
+    print(msg)
+    log_lines.append(msg)
+
+
+def step_curve(eval_hist, cost_hist, grid):
+    idx = np.clip(np.searchsorted(eval_hist, grid, side="right") - 1, 0, len(cost_hist) - 1)
+    return cost_hist[idx]
+
+
+def format_layout(p):
+    slot_letter = {p[i]: letters[i] for i in range(26)}
+    rows = []
+    for y in [5, 3, 1]:
+        row = sorted((k for k in range(26) if coords[k, 1] == y), key=lambda k: coords[k, 0])
+        rows.append(" " * ((5 - y) // 2) + " ".join(slot_letter[k] for k in row))
+    return "\n".join(rows)
+
 
 c_qwerty = cost(qwerty, f, d)
-print("QWERTY cost:", c_qwerty)
+log(f"QWERTY cost (key-widths): {c_qwerty:.2f}  ({c_qwerty / total_bigrams:.4f} key-widths/bigram)")
 
 rng = np.random.default_rng(0)
-rand = np.array([cost(rng.permutation(26), f, d) for i in range(10000)])
-print("random layouts mean:", rand.mean(), " min:", rand.min())
-print("fraction of random layouts better than QWERTY:", np.mean(rand < c_qwerty))
+rand = np.array([cost(rng.permutation(26), f, d) for _ in range(10000)])
+log(f"random layouts mean: {rand.mean():.2f}  min: {rand.min():.2f}")
+log(f"fraction of random layouts better than QWERTY: {np.mean(rand < c_qwerty):.4f}")
 
 e = hessian_eigs(f, d)
-print("Hessian eigenvalues  positive:", np.sum(e > 1e-9), " negative:", np.sum(e < -1e-9))
+log(f"Hessian eigenvalues  positive: {np.sum(e > 1e-9)}  negative: {np.sum(e < -1e-9)}")
 
 lb = gilmore_lawler(f, d)
-print("Gilmore-Lawler bound:", lb)
+log(f"Gilmore-Lawler bound: {lb:.2f}  ({lb / total_bigrams:.4f} key-widths/bigram)")
 t = time.time()
 p_ref, c_ref = faq_2opt(f, d, 30)
-print("FAQ + 2-opt best of 30:", c_ref, " time:", time.time() - t)
+assert is_valid_permutation(p_ref), "FAQ + 2-opt returned invalid permutation"
+log(f"FAQ + 2-opt best of 30: {c_ref:.2f}  ({c_ref / total_bigrams:.4f} key-widths/bigram)  time: {time.time() - t:.4f} s")
 
 
 def run(method, **kw):
-    costs = []
-    hists = []
-    ps = []
-    times = []
+    costs, curves, ps, times = [], [], [], []
     for s in range(n_runs):
-        t = time.time()
-        p, c, h = method(f, d, seed=s, **kw)
-        times.append(time.time() - t)
+        t0 = time.time()
+        p, c, (ev, ch) = method(f, d, max_evals=max_evals, seed=s, **kw)
+        times.append(time.time() - t0)
+        assert is_valid_permutation(p), f"Invalid permutation on seed {s}"
         costs.append(c)
-        hists.append(h)
+        curves.append(step_curve(ev, ch, eval_grid))
         ps.append(p)
     costs = np.array(costs)
-    print("mean:", costs.mean(), " std:", costs.std(), " best:", costs.min(), " worst:", costs.max())
-    print("improvement vs QWERTY (%):", 100 * (1 - costs.mean() / c_qwerty))
-    print("gap to lower bound (%):", 100 * (costs.min() / lb - 1))
-    print("avg time (s):", np.mean(times))
-    return costs, np.array(hists), ps
+    log(
+        f"mean: {costs.mean():.2f} ± {costs.std():.2f}  median: {np.median(costs):.2f}  "
+        f"best: {costs.min():.2f}  worst: {costs.max():.2f}"
+    )
+    log(
+        f"mean/bigram (key-widths): {costs.mean() / total_bigrams:.4f}  "
+        f"best/bigram: {costs.min() / total_bigrams:.4f}"
+    )
+    log(
+        f"improvement vs QWERTY (%): mean {100 * (1 - costs.mean() / c_qwerty):.2f}  "
+        f"best {100 * (1 - costs.min() / c_qwerty):.2f}"
+    )
+    log(f"gap to lower bound (%): best {100 * (costs.min() / lb - 1):.2f}")
+    log(f"avg time (s): {np.mean(times):.4f}")
+    return costs, np.array(curves), np.array(ps)
 
 
-print("\nGA")
-ga_c, ga_h, ga_p = run(ga, n_pop=n_pop, n_gen=n_gen)
-print("\nGA without crossover")
-gnx_c, gnx_h, gnx_p = run(ga, n_pop=n_pop, n_gen=n_gen, pc=0)
-print("\nGA with QWERTY in first population")
-gq_c, gq_h, gq_p = run(ga, n_pop=n_pop, n_gen=n_gen, init=qwerty)
-print("\nSA")
-sa_c, sa_h, sa_p = run(sa, n_steps=n_gen, L=n_pop)
-print("\nSA starting from QWERTY")
-sq_c, sq_h, sq_p = run(sa, n_steps=n_gen, L=n_pop, init=qwerty)
+configs = [
+    ("GA (OX)", ga, {"n_pop": n_pop, "crossover": "ox", "pc": 0.6, "pm": 0.8, "k": 5}),
+    ("GA (no crossover)", ga, {"n_pop": n_pop, "pc": 0.0, "pm": 0.8, "k": 5}),
+    ("GA (CX)", ga, {"n_pop": n_pop, "crossover": "cx", "pc": 0.6, "pm": 0.8, "k": 5}),
+    ("GA (PMX)", ga, {"n_pop": n_pop, "crossover": "pmx", "pc": 0.6, "pm": 0.8, "k": 5}),
+    ("GA (CX tuned)", ga, {"n_pop": n_pop, "crossover": "cx", "pc": 0.9, "pm": 0.8, "k": 5}),
+    ("SA", sa, {"L": 200}),
+]
 
-all_c = np.concatenate([ga_c, gnx_c, gq_c, sa_c, sq_c])
-all_p = ga_p + gnx_p + gq_p + sa_p + sq_p
+results = {}
+for name, method, kw in configs:
+    log(f"\n{name}")
+    results[name] = run(method, **kw)
+
+log(f"\nConstraint check: all {len(configs) * n_runs} returned layouts verified valid permutations (0 violations)")
+
+all_c = np.concatenate([results[name][0] for name, _, _ in configs])
+all_p = np.vstack([results[name][2] for name, _, _ in configs])
 best_c = all_c.min()
 best_p = all_p[np.argmin(all_c)]
-print("\nbest layout:", best_c, " improvement vs QWERTY (%):", 100 * (1 - best_c / c_qwerty))
-print_layout(best_p)
+log(
+    f"\nbest layout: {best_c:.2f} ({best_c / total_bigrams:.4f} key-widths/bigram)  "
+    f"improvement vs QWERTY (%): {100 * (1 - best_c / c_qwerty):.2f}"
+)
+log(format_layout(best_p))
 
-names = ["GA", "GA no crossover", "GA QWERTY start", "SA", "SA QWERTY start"]
-all_runs = [ga_c, gnx_c, gq_c, sa_c, sq_c]
-for i in range(5):
-    print(names[i], "runs within 0.1% of best:", np.sum(all_runs[i] <= 1.001 * best_c))
+for name, _, _ in configs:
+    c_arr = results[name][0]
+    log(f"{name} runs within 0.1% of best: {np.sum(c_arr <= 1.001 * best_c)} / {n_runs}")
 
-# plots
-x = np.arange(n_gen + 1) * n_pop
-plt.figure(figsize=(7, 4.5))
-for h, name, col in [(ga_h, "GA", "k"), (gnx_h, "GA no crossover", "tab:gray"), (sa_h, "SA", "tab:blue")]:
-    plt.plot(x, np.median(h, axis=0), color=col, label=name + " (median)")
-    plt.fill_between(x, h.min(axis=0), h.max(axis=0), color=col, alpha=0.15)
-plt.axhline(c_qwerty, color="tab:red", ls="--", label="QWERTY")
-plt.axhline(c_ref, color="k", ls=":", label="FAQ + 2-opt")
-plt.xlabel("Function evaluations")
-plt.ylabel("Best weighted distance so far")
-plt.ylim(0.95 * c_ref, 1.05 * c_qwerty)
-plt.legend()
-plt.tight_layout()
-plt.savefig("convergence.png", dpi=200)
+sa_c = results["SA"][0]
+for ga_name in ["GA (OX)", "GA (PMX)", "GA (CX tuned)"]:
+    stat, p_val = wilcoxon(sa_c, results[ga_name][0], alternative="less")
+    log(f"Wilcoxon paired test (SA < {ga_name}, n={n_runs}): W={stat:.1f}, p={p_val:.6g}")
 
-plt.figure(figsize=(7, 4.5))
-plt.boxplot(all_runs, tick_labels=names)
-plt.axhline(c_ref, color="k", ls=":", label="FAQ + 2-opt")
-plt.ylabel("Final weighted distance")
-plt.xticks(rotation=15)
-plt.legend()
-plt.tight_layout()
-plt.savefig("final_costs.png", dpi=200)
-
-fig, axs = plt.subplots(2, 1, figsize=(7, 5))
-for ax, p, title in [(axs[0], qwerty, "QWERTY, cost %.0f" % c_qwerty), (axs[1], best_p, "Optimized, cost %.0f" % best_c)]:
-    for i in range(26):
-        x0, y0 = coords[p[i]]
-        ax.add_patch(plt.Rectangle((x0 - 0.9, y0 - 0.9), 1.8, 1.8, fill=False))
-        ax.text(x0, y0, letters[i], ha="center", va="center", fontsize=12)
-    ax.set_xlim(-0.5, 20.5)
-    ax.set_ylim(-0.5, 6.5)
-    ax.set_aspect("equal")
-    ax.axis("off")
-    ax.set_title(title)
-plt.tight_layout()
-plt.savefig("layout.png", dpi=200)
+np.savez(
+    RESULTS_DIR / "run_data.npz",
+    eval_grid=eval_grid,
+    c_qwerty=c_qwerty,
+    c_ref=c_ref,
+    best_c=best_c,
+    best_p=best_p,
+    total_bigrams=total_bigrams,
+    names=np.array([name for name, _, _ in configs]),
+    final_costs=np.array([results[name][0] for name, _, _ in configs]),
+    curves=np.array([results[name][1] for name, _, _ in configs]),
+    final_perms=np.array([results[name][2] for name, _, _ in configs]),
+)
+(RESULTS_DIR / "results.txt").write_text("\n".join(log_lines) + "\n")

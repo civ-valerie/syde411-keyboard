@@ -1,0 +1,24 @@
+=== EXPERIMENT 2: MULTIMODALITY & LOCAL OPTIMALITY ===
+Best overall layout (62432.10): 2-opt local min = True, improving swaps = 0/325, min delta = +5.9987
+100 random 2-opt starts (2.22 s): distinct layouts = 100/100, distinct costs (0.01) = 100/100
+  mean: 64152.81 ± 721.59  median: 64173.70  best: 62788.24 (1.9246)  worst: 66113.05 (2.0265)
+  avg swaps to converge: 22.4 (min 15, max 31)
+
+Final-solution diversity & 2-opt local optimality across main.py methods (n=20):
+  GA (OX)           : distinct layouts = 19/20, 2-opt local mins = 20/20, mean improving swaps left = 0.00
+  GA (no crossover) : distinct layouts = 20/20, 2-opt local mins = 20/20, mean improving swaps left = 0.00
+  GA (CX)           : distinct layouts = 18/20, 2-opt local mins = 20/20, mean improving swaps left = 0.00
+  GA (PMX)          : distinct layouts = 20/20, 2-opt local mins = 20/20, mean improving swaps left = 0.00
+  GA (CX tuned)     : distinct layouts = 20/20, 2-opt local mins = 20/20, mean improving swaps left = 0.00
+  SA                : distinct layouts = 18/20, 2-opt local mins = 18/20, mean improving swaps left = 0.15
+
+=== EXPERIMENT 3: INITIAL-GUESS SENSITIVITY ===
+2-opt from QWERTY: cost = 63384.81 (1.9429 key-widths/bigram), swaps = 29 (percentile among 100 random 2-opt starts: 17.0%)
+SA (random init): mean = 62878.47 ± 286.36, median = 62869.59, best = 62432.10
+SA (QWERTY init): mean = 62893.23 ± 189.61, median = 62878.30, best = 62515.44 (21.3 s)
+  Wilcoxon two-sided (SA random vs QWERTY, n=20): W=86.0, p=0.7172
+GA (CX tuned, random pop):          mean = 63070.29 ± 432.23, median = 62915.30, best = 62432.10
+GA (CX tuned, QWERTY-seeded pop):   mean = 63002.86 ± 354.40, median = 62867.92, best = 62461.64 (55.6 s)
+  Wilcoxon two-sided (GA random vs QWERTY-seeded, n=20): W=92.0, p=0.6477
+
+Saved multimodality.png and initial_guess.png

@@ -1,0 +1,64 @@
+QWERTY cost (key-widths): 105847.67  (3.2445 key-widths/bigram)
+random layouts mean: 106777.10  min: 76645.89
+fraction of random layouts better than QWERTY: 0.4713
+Hessian eigenvalues  positive: 290  negative: 386
+Gilmore-Lawler bound: 46649.58  (1.4299 key-widths/bigram)
+FAQ + 2-opt best of 30: 62737.43  (1.9230 key-widths/bigram)  time: 0.1491 s
+
+GA (OX)
+mean: 63640.59 ± 511.14  median: 63648.51  best: 62785.36  worst: 64585.61
+mean/bigram (key-widths): 1.9507  best/bigram: 1.9245
+improvement vs QWERTY (%): mean 39.88  best 40.68
+gap to lower bound (%): best 34.59
+avg time (s): 2.3168
+
+GA (no crossover)
+mean: 63470.22 ± 560.87  median: 63365.73  best: 62803.37  worst: 64846.09
+mean/bigram (key-widths): 1.9455  best/bigram: 1.9251
+improvement vs QWERTY (%): mean 40.04  best 40.67
+gap to lower bound (%): best 34.63
+avg time (s): 1.5682
+
+GA (CX)
+mean: 63268.65 ± 459.00  median: 63150.26  best: 62795.97  worst: 64353.18
+mean/bigram (key-widths): 1.9393  best/bigram: 1.9248
+improvement vs QWERTY (%): mean 40.23  best 40.67
+gap to lower bound (%): best 34.61
+avg time (s): 2.4372
+
+GA (PMX)
+mean: 63263.71 ± 374.59  median: 63289.04  best: 62511.98  worst: 63908.32
+mean/bigram (key-widths): 1.9392  best/bigram: 1.9161
+improvement vs QWERTY (%): mean 40.23  best 40.94
+gap to lower bound (%): best 34.00
+avg time (s): 2.3791
+
+GA (CX tuned)
+mean: 63070.29 ± 432.23  median: 62915.30  best: 62432.10  worst: 64146.62
+mean/bigram (key-widths): 1.9332  best/bigram: 1.9137
+improvement vs QWERTY (%): mean 40.41  best 41.02
+gap to lower bound (%): best 33.83
+avg time (s): 2.6888
+
+SA
+mean: 62878.47 ± 286.36  median: 62869.59  best: 62432.10  worst: 63504.54
+mean/bigram (key-widths): 1.9274  best/bigram: 1.9137
+improvement vs QWERTY (%): mean 40.60  best 41.02
+gap to lower bound (%): best 33.83
+avg time (s): 1.0576
+
+Constraint check: all 120 returned layouts verified valid permutations (0 violations)
+
+best layout: 62432.10 (1.9137 key-widths/bigram)  improvement vs QWERTY (%): 41.02
+J B Y L A T S H W Z
+ Q F P R E I C V K
+  X M U O N D G
+GA (OX) runs within 0.1% of best: 0 / 20
+GA (no crossover) runs within 0.1% of best: 0 / 20
+GA (CX) runs within 0.1% of best: 0 / 20
+GA (PMX) runs within 0.1% of best: 0 / 20
+GA (CX tuned) runs within 0.1% of best: 2 / 20
+SA runs within 0.1% of best: 3 / 20
+Wilcoxon paired test (SA < GA (OX), n=20): W=3.0, p=4.76837e-06
+Wilcoxon paired test (SA < GA (PMX), n=20): W=27.0, p=0.00116253
+Wilcoxon paired test (SA < GA (CX tuned), n=20): W=71.0, p=0.108084
