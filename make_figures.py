@@ -4,7 +4,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 from scipy.stats import wilcoxon
-from keyboard_opt import coords, letters
+from keyboard_opt import coords, cost, get_d, is_valid_permutation, letters
 
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
@@ -148,18 +148,34 @@ def plot_convergence():
     plt.close(fig)
 
 
-def plot_layout():
-    fig, axs = plt.subplots(2, 1, figsize=(7.2, 5.2))
+def layout_from_rows(row_strings):
+    p = np.full(26, -1)
+    for y, row_letters in zip([5, 3, 1], row_strings):
+        slots = sorted((k for k in range(26) if coords[k, 1] == y), key=lambda k: coords[k, 0])
+        for slot, ch in zip(slots, row_letters):
+            p[letters.index(ch)] = slot
+    assert is_valid_permutation(p)
+    return p
+
+
+def plot_layout_comparison():
+    d = get_d(coords) / 2.0
     qwerty = np.arange(26)
-    panels = [
-        (axs[0], qwerty, f"QWERTY Baseline — {c_qwerty / total_bigrams:.2f} key-widths / bigram"),
-        (
-            axs[1],
-            best_p,
-            f"Optimized (SA Best) — {best_c / total_bigrams:.2f} key-widths / bigram (-{100 * (1 - best_c / c_qwerty):.1f}%)",
-        ),
+    p_ok = layout_from_rows(["PZGBTKURVN", "HYCISELWJ", "QADXOFM"])
+    p_qq = layout_from_rows(["QWDRTUYLKP", "ZASEHNIOM", "XFVCGBJ"])
+
+    layouts = [
+        ("QWERTY (Baseline)", qwerty),
+        ("Onsorodi & Korhan [1]", p_ok),
+        ("Quasi-QWERTY [8]", p_qq),
+        ("Our Optimized (SA / Tuned CX-GA)", best_p),
     ]
-    for ax, p, title in panels:
+
+    fig, axs = plt.subplots(2, 2, figsize=(11.2, 5.6))
+    for ax, (label, p) in zip(axs.ravel(), layouts):
+        c_val = cost(p, f, d)
+        red = 100.0 * (1.0 - c_val / c_qwerty)
+        mean_disp = float(np.mean([d[i, p[i]] for i in range(26)]))
         for i in range(26):
             x0, y0 = coords[p[i]]
             is_top = i in top10
@@ -171,7 +187,7 @@ def plot_layout():
                     boxstyle="round,pad=0.05,rounding_size=0.18",
                     facecolor="#d6eaf8" if is_top else "#f8f9f9",
                     edgecolor="#1f77b4" if is_top else "#555555",
-                    linewidth=1.6 if is_top else 1.0,
+                    linewidth=1.5 if is_top else 0.9,
                 )
             )
             ax.text(
@@ -180,7 +196,7 @@ def plot_layout():
                 letters[i],
                 ha="center",
                 va="center",
-                fontsize=12.5,
+                fontsize=10.5,
                 fontweight="bold" if is_top else "normal",
                 color="#0b3c5d" if is_top else "#222222",
             )
@@ -188,17 +204,21 @@ def plot_layout():
         ax.set_ylim(-0.3, 6.3)
         ax.set_aspect("equal")
         ax.axis("off")
-        ax.set_title(title, fontsize=12, fontweight="bold", pad=6)
+        if red == 0.0:
+            sub = f"{c_val / total_bigrams:.2f} kw/bigram | avg shift: 0.00 kw"
+        else:
+            sub = f"{c_val / total_bigrams:.2f} kw/bigram (-{red:.1f}%) | avg shift: {mean_disp:.2f} kw"
+        ax.set_title(f"{label}\n{sub}", fontsize=10.5, fontweight="bold", pad=6)
 
     legend_patch = mpatches.Patch(
         facecolor="#d6eaf8",
         edgecolor="#1f77b4",
         linewidth=1.4,
-        label="Top 10 most frequent letters (E, A, I, R, T, O, N, S, L, C)",
+        label="Top 10 most frequent letters (E, A, I, R, T, O, N, S, L, C; 75.4% of letter occurrences)",
     )
-    fig.legend(handles=[legend_patch], loc="lower center", frameon=False, fontsize=9.5)
-    plt.tight_layout(rect=[0, 0.05, 1, 1])
-    plt.savefig(FIGURES_DIR / "slide_layout.png", dpi=240)
+    fig.legend(handles=[legend_patch], loc="lower center", frameon=False, fontsize=9.8)
+    plt.tight_layout(rect=[0, 0.06, 1, 1], h_pad=1.2, w_pad=0.8)
+    plt.savefig(FIGURES_DIR / "layout_comparison.png", dpi=240)
     plt.close(fig)
 
 
@@ -271,7 +291,7 @@ def plot_initial_guess():
 if __name__ == "__main__":
     plot_ga_heatmap()
     plot_convergence()
-    plot_layout()
+    plot_layout_comparison()
     plot_final_costs()
     plot_multimodality()
     plot_initial_guess()

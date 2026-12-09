@@ -51,8 +51,59 @@ def format_layout(p):
     return "\n".join(rows)
 
 
+def layout_from_rows(row_strings):
+    p = np.full(26, -1)
+    for y, row_letters in zip([5, 3, 1], row_strings):
+        slots = sorted((k for k in range(26) if coords[k, 1] == y), key=lambda k: coords[k, 0])
+        for slot, ch in zip(slots, row_letters):
+            p[letters.index(ch)] = slot
+    assert is_valid_permutation(p), "Invalid layout string"
+    return p
+
+
+def eval_physical_layout(row_map):
+    c_arr = np.zeros((26, 2))
+    for y, pairs in row_map.items():
+        for x, ch in pairs:
+            c_arr[letters.index(ch)] = [x, y]
+    return float(np.sum(f * (get_d(c_arr) / 2.0)))
+
+
 c_qwerty = cost(qwerty, f, d)
 log(f"QWERTY cost (key-widths): {c_qwerty:.2f}  ({c_qwerty / total_bigrams:.4f} key-widths/bigram)")
+
+c_dvorak = eval_physical_layout({
+    5: list(zip([7, 9, 11, 13, 15, 17, 19], "PYFGCRL")),
+    3: list(zip([2, 4, 6, 8, 10, 12, 14, 16, 18, 20], "AOEUIDHTNS")),
+    1: list(zip([5, 7, 9, 11, 13, 15, 17, 19, 21], "QJKXBMWVZ")),
+})
+c_colemak = eval_physical_layout({
+    5: list(zip([1, 3, 5, 7, 9, 11, 13, 15, 17], "QWFPGJLUY")),
+    3: list(zip([2, 4, 6, 8, 10, 12, 14, 16, 18, 20], "ARSTDHNEIO")),
+    1: list(zip([3, 5, 7, 9, 11, 13, 15], "ZXCVBKM")),
+})
+log(
+    f"Dvorak physical layout (key-widths): {c_dvorak:.2f}  ({c_dvorak / total_bigrams:.4f} key-widths/bigram)  "
+    f"improvement vs QWERTY (%): {100 * (1 - c_dvorak / c_qwerty):+.2f}"
+)
+log(
+    f"Colemak physical layout (key-widths): {c_colemak:.2f}  ({c_colemak / total_bigrams:.4f} key-widths/bigram)  "
+    f"improvement vs QWERTY (%): {100 * (1 - c_colemak / c_qwerty):+.2f}"
+)
+
+p_ok = layout_from_rows(["PZGBTKURVN", "HYCISELWJ", "QADXOFM"])
+c_ok = cost(p_ok, f, d)
+log(
+    f"Onsorodi & Korhan layout (key-widths): {c_ok:.2f}  ({c_ok / total_bigrams:.4f} key-widths/bigram)  "
+    f"improvement vs QWERTY (%): {100 * (1 - c_ok / c_qwerty):.2f}"
+)
+
+p_qq = layout_from_rows(["QWDRTUYLKP", "ZASEHNIOM", "XFVCGBJ"])
+c_qq = cost(p_qq, f, d)
+log(
+    f"Quasi-QWERTY layout (key-widths): {c_qq:.2f}  ({c_qq / total_bigrams:.4f} key-widths/bigram)  "
+    f"improvement vs QWERTY (%): {100 * (1 - c_qq / c_qwerty):.2f}"
+)
 
 rng = np.random.default_rng(0)
 rand = np.array([cost(rng.permutation(26), f, d) for _ in range(10000)])
